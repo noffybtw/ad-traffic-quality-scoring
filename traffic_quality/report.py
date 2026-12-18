@@ -2,7 +2,8 @@
 
 The model gets one source table (aggregate.source_table) as one JSON object and must answer with
 one JSON object: `summary` (at most 400 characters) and `cited` (field name and value of every
-number it quotes). The checker takes every digit run together with the letters, digits, `.`, `,`
+number it quotes); the prompt names the number fields of that table, the only fields `cited` may
+hold. The checker takes every digit run together with the letters, digits, `.`, `,`
 and `%` around it as one token and accepts it only when it equals a table value written the
 table's way or the table's own source id; any other token, and a minus sign before a number,
 rejects the answer. A summary that uses a form of another verdict word than the code's (keep /
@@ -91,6 +92,16 @@ def table_numbers(table: dict) -> dict[str, str]:
     return {k: fmt(v) for k, v in table.items() if VALUE.fullmatch(fmt(v))}
 
 
+def cited_line(table: dict) -> str:
+    """The number fields of this table by name (no values): the only fields cited may hold."""
+    return (
+        f"\nThe number fields of this table are: {', '.join(table_numbers(table))}. cited holds "
+        "only these fields. The source id, the network name, the verdict and the reasons are "
+        "text and are never cited. Every number written in the summary is cited, the "
+        "confidence level too (field ci_level) if the summary writes it."
+    )
+
+
 def verdict_line(verdict: str) -> str:
     others = [v for v in VERDICT_FORMS if v != verdict]
     return (
@@ -100,11 +111,11 @@ def verdict_line(verdict: str) -> str:
 
 
 def system_prompt(table: dict) -> str:
-    return SYSTEM + verdict_line(table["verdict"])
+    return SYSTEM + cited_line(table) + verdict_line(table["verdict"])
 
 
 def repair_system_prompt(table: dict) -> str:
-    return REPAIR_SYSTEM + verdict_line(table["verdict"])
+    return REPAIR_SYSTEM + cited_line(table) + verdict_line(table["verdict"])
 
 
 def summary_tokens(answer: SummaryAnswer):

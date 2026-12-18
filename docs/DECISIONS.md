@@ -42,9 +42,14 @@ letters, digits, `.`, `,` and `%` around it (a `.` or `,` that ends a sentence i
 a cited value must equal the table's value; a minus sign right before a number rejects (no table value is
 negative). Rounded, recomputed, reformatted (`1,234`) or invented numbers are rejected. A summary that uses any
 form of another verdict word than the code's (for a `pause` table: keep, kept, watching, ...) is rejected too;
-the prompt names the code's verdict and tells the model not to use the other two. One repair call with the
-problems listed, then the template (built only from table values, so it always passes). The checker verifies
-values, not which field a sentence attaches them to, and does not read numbers written as words.
+the prompt names the code's verdict and tells the model not to use the other two. The prompt also names the
+number fields of the table it comes with (names only, no values) and says that the source id, the network, the
+verdict and the reasons are text and never cited, and that a written confidence level is cited as `ci_level`:
+in the first live run the first answers were rejected for citing a text field or for writing the confidence
+level uncited, not for a wrong number, so the prompt now says which fields count; the checker is as strict as
+before. One repair call with the problems listed, then the template (built only from table values, so it always
+passes). The checker verifies values, not which field a sentence attaches them to, and does not read numbers
+written as words.
 
 ## Stop, cap and retries (live path)
 The claude-cli provider follows the n8n-plus-python-agent repo: one counted start per CLI process in a counter

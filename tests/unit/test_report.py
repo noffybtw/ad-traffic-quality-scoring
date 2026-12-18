@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from traffic_quality.aggregate import aggregate, source_table
 from traffic_quality.providers import (
     BudgetExceeded,
     FakeProvider,
@@ -13,16 +14,20 @@ from traffic_quality.providers import (
     read_rows,
 )
 from traffic_quality.report import (
+    NUMBER,
     REPAIR_SYSTEM,
     SYSTEM,
     SummaryAnswer,
     check_answer,
+    cited_line,
     parse_answer,
     repair_system_prompt,
     summarize,
     summarize_one,
     system_prompt,
+    table_numbers,
     template_summary,
+    verdict_line,
 )
 
 TABLE = {
@@ -179,7 +184,7 @@ def test_a_rejected_first_answer_gets_one_repair_and_a_good_repair_is_used():
     repair_user = json.loads(provider.calls[1][3])
     assert set(repair_user) == {"table", "previous_answer", "problems"}
     assert provider.calls[1][2] == repair_system_prompt(TABLE)
-    assert provider.calls[1][2].startswith(REPAIR_SYSTEM)
+    assert provider.calls[1][2] == REPAIR_SYSTEM + cited_line(TABLE) + verdict_line("pause")
 
 
 def test_the_template_passes_the_checker_for_every_shape_of_table():
@@ -215,11 +220,53 @@ def test_the_prompts_name_the_codes_verdict_and_forbid_the_other_two():
             assert all(f'"{o}"' in prompt for o in others)
 
 
+TEXT_FIELDS = {"source_id", "network", "verdict", "top_reason_1", "top_reason_2", "top_reason_3"}
+FIELDS_LEAD = "The number fields of this table are: "
+
+
+def _real_table():
+    reasons = (
+        [("invalid", ["BURST_PREFIX"])] * 5
+        + [("invalid", ["HOSTING_RANGE"])] * 3
+        + [("suspicious", ["MISSING_REFERRER"])] * 2
+        + [("valid", [])] * 30
+    )
+    rows = [{"source_id": "S02", "label": lab, "reasons": rs} for lab, rs in reasons]
+    return source_table(aggregate(rows)[0])
+
+
+def test_the_prompts_name_the_number_fields_of_the_table_and_never_a_text_field():
+    table = _real_table()
+    numbers = table_numbers(table)
+    assert set(table) - set(numbers) == TEXT_FIELDS
+    for prompt in (system_prompt(table), repair_system_prompt(table)):
+        line = next(x for x in prompt.splitlines() if x.startswith(FIELDS_LEAD))
+        named = line.removeprefix(FIELDS_LEAD).split(". ")[0].split(", ")
+        assert named == list(numbers)
+        assert "ci_level" in named and "top_reason_1_clicks" in named
+        assert not set(named) & TEXT_FIELDS
+        assert "cited holds only these fields" in line
+        assert "the verdict and the reasons are text and are never cited" in line
+        assert "Every number written in the summary is cited" in line
+        assert "the confidence level too (field ci_level)" in line
+        # field names only: no value of the table is written into the prompt
+        assert not set(NUMBER.findall(prompt)) & (set(numbers.values()) | {table["source_id"]})
+        assert table["network"] not in prompt and table["top_reason_1"] not in prompt
+
+
+def test_the_field_list_follows_the_table():
+    no_reason = {k: v for k, v in TABLE.items() if not k.startswith("top_reason")}
+    assert "top_reason_1_clicks" in cited_line(TABLE)
+    assert "top_reason_1_clicks" not in cited_line(no_reason)
+    assert "flagged_share." in cited_line(no_reason)
+
+
 def test_the_model_gets_only_the_table_and_is_told_what_it_is():
     provider = FakeProvider(Scripted([GOOD]))
     summarize_one(TABLE, provider)
     kind, item, system, user = provider.calls[0]
-    assert system == system_prompt(TABLE) and system.startswith(SYSTEM)
+    assert system == system_prompt(TABLE)
+    assert system == SYSTEM + cited_line(TABLE) + verdict_line("pause")
     assert json.loads(user) == TABLE
     assert "Nothing comes before or after that object" in SYSTEM
     assert "exactly these two keys" in SYSTEM and "nothing before or after it" in SYSTEM
