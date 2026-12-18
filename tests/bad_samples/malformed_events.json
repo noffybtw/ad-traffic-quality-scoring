@@ -1,0 +1,152 @@
+[
+  {
+    "event_id": "ok-1",
+    "type": "click",
+    "ts": "2026-11-12T10:00:00.000Z",
+    "source_id": "S01",
+    "click_id": "ckaaaaaaaaaa",
+    "ip": "198.51.100.17",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "bad-ts",
+    "type": "click",
+    "ts": "2026-13-45T99:00:00Z",
+    "source_id": "S01",
+    "click_id": "ckbbbbbbbbbb",
+    "ip": "198.51.100.18",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "ok-2",
+    "type": "click",
+    "ts": "2026-11-12T10:00:05.000Z",
+    "source_id": "S01",
+    "click_id": "ckcccccccccc",
+    "ip": "2001:db8:12:34::5",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "bad-naive-ts",
+    "type": "click",
+    "ts": "2026-11-12T10:00:06",
+    "source_id": "S01",
+    "click_id": "ckdddddddddd",
+    "ip": "198.51.100.19",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "bad-source",
+    "type": "click",
+    "ts": "2026-11-12T10:00:00.000Z",
+    "source_id": "S99",
+    "click_id": "ckeeeeeeeeee",
+    "ip": "198.51.100.20",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "bad-ip",
+    "type": "click",
+    "ts": "2026-11-12T10:00:00.000Z",
+    "source_id": "S01",
+    "click_id": "ckffffffffff",
+    "ip": "192.0.2.999",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "bad-type",
+    "type": "impression",
+    "ts": "2026-11-12T10:00:07.000Z",
+    "source_id": "S01"
+  },
+  {
+    "event_id": "bad-device",
+    "type": "click",
+    "ts": "2026-11-12T10:00:00.000Z",
+    "source_id": "S01",
+    "click_id": "ckgggggggggg",
+    "ip": "198.51.100.21",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": "yes",
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "bad-extra",
+    "type": "click",
+    "ts": "2026-11-12T10:00:00.000Z",
+    "source_id": "S01",
+    "click_id": "ckhhhhhhhhhh",
+    "ip": "198.51.100.22",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example",
+    "note": "x"
+  },
+  "not an event object",
+  {
+    "event_id": "ok-3",
+    "type": "click",
+    "ts": "2026-11-12T10:00:09.000Z",
+    "source_id": "S01",
+    "click_id": "ckjjjjjjjjjj",
+    "ip": "203.0.113.40",
+    "device": {
+      "os": "android",
+      "form": "phone",
+      "touch": true,
+      "screen_w": 412
+    },
+    "referrer": "news.example"
+  },
+  {
+    "event_id": "ok-4",
+    "type": "conversion",
+    "ts": "2026-11-12T10:20:00.000Z",
+    "source_id": "S01",
+    "click_id": "ckaaaaaaaaaa"
+  }
+]

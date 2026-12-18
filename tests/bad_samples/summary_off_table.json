@@ -1,0 +1,17 @@
+{
+  "note": "bad sample 3: both scripted answers quote a number that is not a table value; the checker must reject both and the template must be used",
+  "source_id": "S03",
+  "first_answer": {
+    "summary": "Network Cedar looks bad: roughly 33.33% of its clicks are invalid.",
+    "cited": []
+  },
+  "repair_answer": {
+    "summary": "Network Cedar sent about 12345 clicks, many from hosting ranges.",
+    "cited": [
+      {
+        "field": "clicks",
+        "value": "12345"
+      }
+    ]
+  }
+}

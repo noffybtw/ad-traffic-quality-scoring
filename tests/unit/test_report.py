@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from traffic_quality.providers import (
+    BudgetExceeded,
+    FakeProvider,
+    ProviderDown,
+    RepairLimitReached,
+    Scripted,
+    read_rows,
+)
+from traffic_quality.report import (
+    REPAIR_SYSTEM,
+    SYSTEM,
+    SummaryAnswer,
+    check_answer,
+    parse_answer,
+    summarize,
+    summarize_one,
+    template_summary,
+)
+
+TABLE = {
+    "source_id": "S02",
+    "network": "Network Birch",
+    "clicks": 764,
+    "valid": 532,
+    "suspicious": 9,
+    "invalid": 223,
+    "invalid_share": "29.2%",
+    "ci_level": "95%",
+    "ci_low": "26.1%",
+    "ci_high": "32.5%",
+    "flagged_share": "30.4%",
+    "top_reason_1": "BURST_PREFIX",
+    "top_reason_1_clicks": 212,
+    "verdict": "pause",
+}
+
+
+def answer(summary, cited):
+    return json.dumps({"summary": summary, "cited": [{"field": f, "value": v} for f, v in cited]})
+
+
+GOOD = answer(
+    "S02 (Network Birch) sent 764 clicks; 29.2% invalid "
+    "(95% interval 26.1% to 32.5%), mostly BURST_PREFIX.",
+    [
+        ("clicks", "764"),
+        ("invalid_share", "29.2%"),
+        ("ci_level", "95%"),
+        ("ci_low", "26.1%"),
+        ("ci_high", "32.5%"),
+    ],
+)
+
+
+def checked(text, table=TABLE):
+    parsed, problems = parse_answer(text)
+    return problems if parsed is None else check_answer(parsed, table)
+
+
+def test_the_checker_accepts_numbers_written_as_in_the_table():
+    assert checked(GOOD) == []
+
+
+@pytest.mark.parametrize(
+    ("summary", "cited"),
+    [
+        ("Network Birch: about 29% invalid.", []),
+        ("Network Birch sent 764.0 clicks.", [("clicks", "764")]),
+        ("Network Birch: 29.2 percent invalid.", [("invalid_share", "29.2%")]),
+        ("Network Birch: roughly 33% look bad.", []),
+        ("Network Birch: 1,234 clicks.", []),
+        (
+            "Network Birch: 223 of 764 clicks invalid, 541 fine.",
+            [("invalid", "223"), ("clicks", "764")],
+        ),
+    ],
+    ids=[
+        "rounded-share",
+        "int-as-float",
+        "share-without-sign",
+        "made-up-share",
+        "thousands-separator",
+        "computed-difference",
+    ],
+)
+def test_the_checker_rejects_any_number_that_is_not_a_table_value(summary, cited):
+    problems = checked(answer(summary, cited))
+    assert problems and any("not a table value" in p for p in problems)
+
+
+def test_the_checker_rejects_a_wrong_cited_value_an_unknown_field_and_an_uncited_number():
+    assert any("the table has" in p for p in checked(answer("764 clicks", [("clicks", "765")])))
+    assert any("not a number field" in p for p in checked(answer("pause", [("verdict", "pause")])))
+    assert any("not listed in cited" in p for p in checked(answer("764 clicks", [])))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        json.dumps({"summary": "ok", "cited": [], "extra": None}),
+        json.dumps({"summary": "x" * 401, "cited": []}),
+        json.dumps({"summary": "ok"}),
+        'Here is the note: {"summary": "ok", "cited": []}',
+        '{"summary": "ok", "cited": []}\n{"summary": "again", "cited": []}',
+        json.dumps({"summary": "ok", "cited": [{"field": "clicks", "value": 764}]}),
+    ],
+    ids=[
+        "extra-key",
+        "too-long",
+        "missing-cited",
+        "text-before",
+        "two-objects",
+        "value-not-a-string",
+    ],
+)
+def test_the_answer_schema_is_strict(text):
+    parsed, problems = parse_answer(text)
+    assert parsed is None and problems
+
+
+def test_a_fenced_json_answer_is_read_and_an_id_like_s03_is_not_a_number():
+    parsed, problems = parse_answer("```json\n" + answer("S03 and S10 look fine.", []) + "\n```")
+    assert problems == [] and check_answer(parsed, TABLE) == []
+
+
+def test_a_rejected_first_answer_gets_one_repair_and_a_good_repair_is_used():
+    script = Scripted([answer("about 30% invalid", []), GOOD])
+    provider = FakeProvider(script)
+    row = summarize_one(TABLE, provider)
+    assert row["source"] == "model+repair" and row["calls"] == 2
+    assert [k for k, *_ in provider.calls] == ["summary", "repair"]
+    repair_user = json.loads(provider.calls[1][3])
+    assert set(repair_user) == {"table", "previous_answer", "problems"}
+    assert provider.calls[1][2] == REPAIR_SYSTEM
+
+
+def test_the_template_passes_the_checker_for_every_shape_of_table():
+    no_reason = {k: v for k, v in TABLE.items() if not k.startswith("top_reason")}
+    for table in (TABLE, no_reason):
+        t = template_summary(table)
+        assert isinstance(t, SummaryAnswer) and len(t.summary) <= 400
+        assert check_answer(t, table) == []
+
+
+def test_the_verdict_in_the_report_is_always_the_codes():
+    says_keep = answer("Network Birch looks fine, keep it.", [])
+    row = summarize_one(TABLE, FakeProvider(Scripted([says_keep])))
+    assert row["source"] == "model" and row["verdict"] == "pause"
+
+
+def test_the_model_gets_only_the_table_and_is_told_what_it_is():
+    provider = FakeProvider(Scripted([GOOD]))
+    summarize_one(TABLE, provider)
+    kind, item, system, user = provider.calls[0]
+    assert system == SYSTEM and json.loads(user) == TABLE
+    assert "Nothing comes before or after that object" in SYSTEM
+    assert "exactly these two keys" in SYSTEM and "nothing before or after it" in SYSTEM
+    for leak in ("event_id", "ip_hash", "prefix", "click_id", "ts"):
+        assert leak not in json.loads(user)
+
+
+def _tables(n):
+    return [dict(TABLE, source_id=f"S{i:02d}") for i in range(1, n + 1)]
+
+
+def test_a_provider_stop_is_latched_and_stops_the_batch(tmp_path):
+    script = Scripted(
+        [GOOD, ProviderDown("the claude CLI returned an error envelope: OAuth session expired")]
+    )
+    provider = FakeProvider(script)
+    rows_path = tmp_path / "summaries.jsonl"
+    out = summarize(_tables(4), provider, rows_path, tmp_path / "stopped.json")
+    assert out.stopped["reason"] == "ProviderDown" and out.stopped["source_id"] == "S02"
+    assert len(provider.calls) == 2  # nothing after the stop
+    assert [r["source_id"] for r in read_rows(rows_path)] == ["S01"]
+    assert json.loads((tmp_path / "stopped.json").read_text())["reason"] == "ProviderDown"
+
+
+def test_the_cap_stops_the_batch_too_even_in_the_repair(tmp_path):
+    script = Scripted([answer("about 30%", []), BudgetExceeded("live-call cap 15 reached")])
+    out = summarize(_tables(3), FakeProvider(script), tmp_path / "s.jsonl")
+    assert out.stopped["reason"] == "BudgetExceeded" and out.rows == []
+
+
+def test_the_repair_limit_gives_the_template_and_the_batch_goes_on(tmp_path):
+    script = Scripted([answer("about 30%", []), RepairLimitReached("repair limit 3 reached"), GOOD])
+    out = summarize(_tables(2), FakeProvider(script), tmp_path / "s.jsonl")
+    assert out.stopped is None
+    assert [r["source"] for r in out.rows] == ["template", "model"]
+    assert "no repair" in out.rows[0]["problems_repair"][0]
+
+
+def test_resume_skips_the_sources_that_have_a_row(tmp_path):
+    rows_path = tmp_path / "s.jsonl"
+    summarize(_tables(2), FakeProvider(Scripted([GOOD, ProviderDown("down")])), rows_path)
+    provider = FakeProvider(Scripted([GOOD, GOOD]))
+    out = summarize(_tables(3), provider, rows_path)
+    assert [item for _, item, *_ in provider.calls] == ["S02", "S03"]
+    assert [r["source_id"] for r in read_rows(rows_path)] == [
+        "S01",
+        "S02",
+        "S03",
+    ] and out.stopped is None
