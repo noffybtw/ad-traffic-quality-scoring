@@ -14,7 +14,7 @@ Rejection reasons of bad sample 2 (index: reasons):
 - 5: ip: not an IP address
 - 6: type: must be 'click' or 'conversion'
 - 7: device.touch: Input should be a valid boolean
-- 8: note: Extra inputs are not permitted
+- 8: event: unknown field
 - 9: event: not a JSON object
 
 Problems of bad sample 3:

@@ -5,8 +5,8 @@
 | S01 | Network Alder | 671 | 1.0% | 0.5% to 2.1% | keep | model |
 | S02 | Network Birch | 698 | 26.9% | 23.8% to 30.3% | pause | model |
 | S03 | Network Cedar | 541 | 21.1% | 17.8% to 24.7% | pause | model |
-| S04 | Network Hazel | 1063 | 0.8% | 0.4% to 1.5% | keep | model |
-| S05 | Network Juniper | 517 | 11.4% | 9.0% to 14.4% | watch | model |
+| S04 | Network Burdock | 1063 | 0.8% | 0.4% to 1.5% | keep | model |
+| S05 | Network Tansy | 517 | 11.4% | 9.0% to 14.4% | watch | model |
 | S06 | Network Larch | 475 | 15.2% | 12.2% to 18.7% | watch | model+repair |
 | S07 | Network Rowan | 535 | 23.9% | 20.5% to 27.7% | pause | model |
 | S08 | Network Sorrel | 520 | 26.5% | 22.9% to 30.5% | pause | model |
@@ -25,13 +25,13 @@ Network Birch sent 698 clicks; 26.9% were invalid (95% interval 23.8% to 30.3%).
 
 Network Cedar sent 541 clicks; 21.1% were invalid (95% interval 17.8% to 24.7%). Most common reason: HOSTING_RANGE on 114 clicks. Verdict: pause.
 
-## S04 Network Hazel
+## S04 Network Burdock
 
-Network Hazel sent 1063 clicks; 0.8% were invalid (95% interval 0.4% to 1.5%). Most common reason: HOSTING_RANGE on 7 clicks. Verdict: keep.
+Network Burdock sent 1063 clicks; 0.8% were invalid (95% interval 0.4% to 1.5%). Most common reason: HOSTING_RANGE on 7 clicks. Verdict: keep.
 
-## S05 Network Juniper
+## S05 Network Tansy
 
-Network Juniper sent 517 clicks; 11.4% were invalid (95% interval 9.0% to 14.4%). Most common reason: FAST_CONVERSION on 54 clicks. Verdict: watch.
+Network Tansy sent 517 clicks; 11.4% were invalid (95% interval 9.0% to 14.4%). Most common reason: FAST_CONVERSION on 54 clicks. Verdict: watch.
 
 ## S06 Network Larch
 

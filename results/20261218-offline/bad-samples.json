@@ -42,7 +42,7 @@
         "device.touch: Input should be a valid boolean"
       ],
       "8": [
-        "note: Extra inputs are not permitted"
+        "event: unknown field"
       ],
       "9": [
         "event: not a JSON object"
