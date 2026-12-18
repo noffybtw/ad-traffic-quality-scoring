@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -49,6 +50,43 @@ def test_a_body_over_the_limit_is_refused_with_413_by_its_content_length(client)
     big["referrer"] = "r" * 5_000_000
     r = client.post("/score", json={"events": [big, click(2, 1)]})
     assert r.status_code == 413 and "body too large" in r.json()["detail"]
+
+
+def _asgi_post(content_length: bytes, body: bytes) -> tuple[int, dict]:
+    """POST /score straight through the ASGI app: the header says one size, the body is another."""
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/score",
+        "raw_path": b"/score",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json"), (b"content-length", content_length)],
+        "client": ("127.0.0.1", 1),
+        "server": ("127.0.0.1", 80),
+    }
+    asyncio.run(create_app(TEST_SALT)(scope, receive, send))
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    text = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return start["status"], json.loads(text)
+
+
+def test_a_content_length_over_the_limit_is_refused_before_the_body_is_read():
+    status, body = _asgi_post(str(MAX_BODY_BYTES + 1).encode(), b"{}")  # the 2-byte body: 422
+    assert status == 413 and "body too large" in body["detail"]
+    status, body = _asgi_post(b"12x", b"{}")
+    assert status == 400 and "Content-Length" in body["detail"]
 
 
 def test_a_body_over_the_limit_is_refused_by_the_bytes_read_without_a_content_length(client):
