@@ -1,0 +1,86 @@
+{
+  "chosen": 60,
+  "grid": [
+    {
+      "f1": 0.9408,
+      "invalid_at": 25,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 30,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 35,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 40,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 45,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 50,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 55,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.9428,
+      "invalid_at": 60,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.5489,
+      "invalid_at": 65,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.5489,
+      "invalid_at": 70,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.3835,
+      "invalid_at": 75,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.3835,
+      "invalid_at": 80,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.3329,
+      "invalid_at": 85,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.1135,
+      "invalid_at": 90,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.1135,
+      "invalid_at": 95,
+      "spike_flagged": 0
+    },
+    {
+      "f1": 0.1135,
+      "invalid_at": 100,
+      "spike_flagged": 0
+    }
+  ]
+}
+chosen invalid_at on train: 60 (rules.INVALID_AT = 60)

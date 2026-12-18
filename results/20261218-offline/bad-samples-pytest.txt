@@ -1,0 +1,8 @@
+.....                                                                    [100%]
+=========================== short test summary info ============================
+PASSED tests/unit/test_bad_samples.py::test_bad_sample_1_the_legit_spike_stays_valid_per_click
+PASSED tests/unit/test_bad_samples.py::test_bad_sample_1_the_legit_spike_source_keeps_its_keep_verdict
+PASSED tests/unit/test_bad_samples.py::test_bad_sample_2_malformed_events_are_rejected_with_reasons_and_the_rest_is_scored
+PASSED tests/unit/test_bad_samples.py::test_bad_sample_2_1001_events_in_one_post_are_refused_with_413
+PASSED tests/unit/test_bad_samples.py::test_bad_sample_3_an_off_table_summary_is_rejected_repaired_once_then_templated
+5 passed in 7.83s

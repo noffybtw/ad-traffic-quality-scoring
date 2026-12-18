@@ -1,0 +1,82 @@
+{
+  "1": {
+    "caught": true,
+    "spike_clicks": 600,
+    "spike_clicks_not_valid": 0,
+    "spike_source": "S04",
+    "spike_source_verdict": "keep"
+  },
+  "2": {
+    "api_rejected": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "api_scored_clicks": 3,
+    "api_status": 200,
+    "caught": true,
+    "detail_1001": "too many events: 1001, at most 1000 per request",
+    "events": 12,
+    "reasons": {
+      "1": [
+        "ts: not an ISO 8601 time with a time zone"
+      ],
+      "3": [
+        "ts: not an ISO 8601 time with a time zone"
+      ],
+      "4": [
+        "source_id: unknown source"
+      ],
+      "5": [
+        "ip: not an IP address"
+      ],
+      "6": [
+        "type: must be 'click' or 'conversion'"
+      ],
+      "7": [
+        "device.touch: Input should be a valid boolean"
+      ],
+      "8": [
+        "note: Extra inputs are not permitted"
+      ],
+      "9": [
+        "event: not a JSON object"
+      ]
+    },
+    "rejected": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "scored_clicks": 3,
+    "status_1001": 413
+  },
+  "3": {
+    "calls": 2,
+    "caught": true,
+    "kinds": [
+      "summary",
+      "repair"
+    ],
+    "problems_first": [
+      "number '33.33%' in the summary is not a table value"
+    ],
+    "problems_repair": [
+      "cited clicks is '12345', the table has '541'",
+      "number '12345' in the summary is not a table value"
+    ],
+    "source": "template",
+    "source_id": "S03",
+    "verdict": "pause"
+  }
+}
