@@ -18,8 +18,10 @@ from traffic_quality.report import (
     SummaryAnswer,
     check_answer,
     parse_answer,
+    repair_system_prompt,
     summarize,
     summarize_one,
+    system_prompt,
     template_summary,
 )
 
@@ -46,7 +48,7 @@ def answer(summary, cited):
 
 
 GOOD = answer(
-    "S02 (Network Birch) sent 764 clicks; 29.2% invalid "
+    "Network Birch sent 764 clicks; 29.2% invalid "
     "(95% interval 26.1% to 32.5%), mostly BURST_PREFIX.",
     [
         ("clicks", "764"),
@@ -79,6 +81,10 @@ def test_the_checker_accepts_numbers_written_as_in_the_table():
             "Network Birch: 223 of 764 clicks invalid, 541 fine.",
             [("invalid", "223"), ("clicks", "764")],
         ),
+        ("About .9% of clicks are bad.", []),
+        ("About ,5 of clicks are bad.", []),
+        ("Roughly x5000 clicks; ref Q4 and S99.", []),
+        ("S03 and S10 look fine.", []),
     ],
     ids=[
         "rounded-share",
@@ -87,11 +93,46 @@ def test_the_checker_accepts_numbers_written_as_in_the_table():
         "made-up-share",
         "thousands-separator",
         "computed-difference",
+        "leading-dot",
+        "comma-leading",
+        "glued-to-a-word",
+        "another-source-id",
     ],
 )
 def test_the_checker_rejects_any_number_that_is_not_a_table_value(summary, cited):
     problems = checked(answer(summary, cited))
     assert problems and any("not a table value" in p for p in problems)
+
+
+def test_the_checker_rejects_a_minus_sign_before_a_number():
+    problems = checked(answer("Invalid clicks changed by -223.", [("invalid", "223")]))
+    assert any("minus sign" in p for p in problems)
+
+
+@pytest.mark.parametrize(
+    ("summary", "cited"),
+    [
+        ("Share 29.2%.", [("invalid_share", "29.2%")]),
+        ("Counts 764, 532 and 223.", [("clicks", "764"), ("valid", "532"), ("invalid", "223")]),
+        ("S02 sent 764 clicks, S02.", [("clicks", "764")]),
+    ],
+    ids=["share-at-a-sentence-end", "list-with-commas", "own-source-id"],
+)
+def test_the_checker_accepts_sentence_punctuation_and_the_own_source_id(summary, cited):
+    assert checked(answer(summary, cited)) == []
+
+
+@pytest.mark.parametrize(
+    "word", ["keep", "Keeps", "kept", "KEEPING", "watch", "watches", "watched", "Watching"]
+)
+def test_the_checker_rejects_a_verdict_word_that_is_not_the_codes(word):
+    problems = checked(answer(f"Network Birch: {word} it.", []))
+    assert any("verdict by code is 'pause'" in p for p in problems)
+
+
+def test_the_checker_accepts_the_forms_of_the_codes_verdict_and_words_that_only_contain_one():
+    for summary in ("Pause it.", "Paused.", "pausing now", "Network Birch is a keeper, watchful."):
+        assert checked(answer(summary, [])) == [], summary
 
 
 def test_the_checker_rejects_a_wrong_cited_value_an_unknown_field_and_an_uncited_number():
@@ -124,8 +165,8 @@ def test_the_answer_schema_is_strict(text):
     assert parsed is None and problems
 
 
-def test_a_fenced_json_answer_is_read_and_an_id_like_s03_is_not_a_number():
-    parsed, problems = parse_answer("```json\n" + answer("S03 and S10 look fine.", []) + "\n```")
+def test_a_fenced_json_answer_is_read_and_the_own_source_id_is_not_a_number():
+    parsed, problems = parse_answer("```json\n" + answer("S02 looks fine.", []) + "\n```")
     assert problems == [] and check_answer(parsed, TABLE) == []
 
 
@@ -137,7 +178,8 @@ def test_a_rejected_first_answer_gets_one_repair_and_a_good_repair_is_used():
     assert [k for k, *_ in provider.calls] == ["summary", "repair"]
     repair_user = json.loads(provider.calls[1][3])
     assert set(repair_user) == {"table", "previous_answer", "problems"}
-    assert provider.calls[1][2] == REPAIR_SYSTEM
+    assert provider.calls[1][2] == repair_system_prompt(TABLE)
+    assert provider.calls[1][2].startswith(REPAIR_SYSTEM)
 
 
 def test_the_template_passes_the_checker_for_every_shape_of_table():
@@ -150,15 +192,35 @@ def test_the_template_passes_the_checker_for_every_shape_of_table():
 
 def test_the_verdict_in_the_report_is_always_the_codes():
     says_keep = answer("Network Birch looks fine, keep it.", [])
-    row = summarize_one(TABLE, FakeProvider(Scripted([says_keep])))
-    assert row["source"] == "model" and row["verdict"] == "pause"
+    says_pause = answer("Network Birch: pause it.", [])
+    provider = FakeProvider(Scripted([says_keep, says_pause]))
+    row = summarize_one(TABLE, provider)
+    assert row["verdict"] == "pause" and row["source"] == "model+repair"
+    assert row["summary"] == "Network Birch: pause it."
+    assert any("'keep'" in p for p in row["problems_first"])
+
+
+def test_a_text_that_contradicts_the_verdict_twice_gets_the_template():
+    says_keep = answer("Network Birch looks fine, keep it.", [])
+    row = summarize_one(TABLE, FakeProvider(Scripted([says_keep, says_keep])))
+    assert row["source"] == "template" and "keep" not in row["summary"].lower()
+    assert row["summary"].endswith("Verdict by code: pause.")
+
+
+def test_the_prompts_name_the_codes_verdict_and_forbid_the_other_two():
+    for verdict, others in (("pause", ("keep", "watch")), ("keep", ("watch", "pause"))):
+        table = dict(TABLE, verdict=verdict)
+        for prompt in (system_prompt(table), repair_system_prompt(table)):
+            assert f'The verdict by code is "{verdict}"' in prompt
+            assert all(f'"{o}"' in prompt for o in others)
 
 
 def test_the_model_gets_only_the_table_and_is_told_what_it_is():
     provider = FakeProvider(Scripted([GOOD]))
     summarize_one(TABLE, provider)
     kind, item, system, user = provider.calls[0]
-    assert system == SYSTEM and json.loads(user) == TABLE
+    assert system == system_prompt(TABLE) and system.startswith(SYSTEM)
+    assert json.loads(user) == TABLE
     assert "Nothing comes before or after that object" in SYSTEM
     assert "exactly these two keys" in SYSTEM and "nothing before or after it" in SYSTEM
     for leak in ("event_id", "ip_hash", "prefix", "click_id", "ts"):

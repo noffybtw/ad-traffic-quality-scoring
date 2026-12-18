@@ -15,9 +15,9 @@ such traffic is produced or how to avoid detection.
 |---|---|---|
 | `BURST_PREFIX` | 60 | at least 6 clicks of one source from one /24 (IPv4) or /48 (IPv6) within 60 s, this click included |
 | `HOSTING_RANGE` | 60 | the address is in the hosting list (a fixture inside the documentation ranges) |
-| `FAST_CONVERSION` | 60 | the first conversion with this click id comes less than 2 s after the click |
+| `FAST_CONVERSION` | 60 | the first conversion with this click id on the same source comes less than 2 s after the click |
 | `DEVICE_CONTRADICTION` | 60 | the device claims contradict each other: a phone without touch, a phone with a screen 1280 px or wider, a desktop with a mobile OS |
-| `REPLAYED_CLICK_ID` | 70 | an earlier click in the batch carried the same click id (the first one is not flagged) |
+| `REPLAYED_CLICK_ID` | 70 | an earlier click of the same source in the batch carried the same click id (the first one is not flagged) |
 | `SOURCE_SURGE` | 25 | at least 40 clicks of the source within 600 s AND fewer than 0.5 distinct prefixes per click in that window (the legit-spike guard) |
 | `MISSING_REFERRER` | 20 | no referrer, on a source whose clicks in the batch carry one at least 90 % of the time (50 clicks or more) |
 

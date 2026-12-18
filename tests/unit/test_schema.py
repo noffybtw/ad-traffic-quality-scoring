@@ -31,7 +31,7 @@ def _bad(**changes):
         (_bad(source_id="S99"), "source_id"),
         (_bad(ip="192.0.2.999"), "ip"),
         (_bad(type="impression"), "type"),
-        (_bad(note="x"), "note"),
+        (_bad(note="x"), "event: unknown field"),
         (_bad(device=None), "device"),
         (
             _bad(device={"os": "android", "form": "phone", "touch": "yes", "screen_w": 412}),

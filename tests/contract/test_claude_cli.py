@@ -189,6 +189,33 @@ def test_raw_session_ids_and_float_tails_never_reach_disk(tmp_path):
     assert row["cost_usd"] == 0.012346 and row["envelopes"][0]["total_cost_usd"] == 0.012346
 
 
+def test_the_ledger_counts_the_calls_of_a_source_that_stopped_midway(tmp_path, capsys):
+    scored = tmp_path / "scored"
+    scored.mkdir()
+    rows = [{"source_id": s, "label": "valid", "reasons": []} for s in ("S01", "S02")]
+    (scored / "scored.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    good = json.dumps({"summary": "Fine.", "cited": []})
+    off = json.dumps({"summary": "About 33% look bad.", "cited": []})
+    down = json.dumps(load_captured("claude-cli-error-auth.json"))
+    answers = [success(good, duration_ms=1000, total_cost_usd=0.01)]
+    answers += [success(off, duration_ms=3000, total_cost_usd=0.02), down]
+    p, _, budget = provider(tmp_path, answers)
+    out = tmp_path / "report"
+    assert cli.do_report(scored, out, p, resume=False) == 1  # S02's repair hit the stop
+    assert [x["kind"] for x in budget.lines()] == ["summary", "summary", "repair"]
+    assert [(x["done"], x["duration_ms"]) for x in budget.results()] == [
+        (1, 1000),
+        (2, 3000),
+        (3, 679),
+    ]
+    stored = cli.read_rows(out / "summaries.jsonl")
+    assert [r["source_id"] for r in stored] == ["S01"] and stored[0]["cost_usd"] == 0.01
+    stats = cli.live_stats(stored, cli.read_rows(tmp_path / "calls.jsonl"))
+    assert stats["counted_calls"] == 3 and stats["calls_with_duration"] == 3
+    assert stats["cost_per_summary_usd"] == 0.03  # S02's first call is counted, not only S01's
+    assert stats["mean_ms_per_call"] == round((1000 + 3000 + 679) / 3)
+
+
 def test_the_report_command_refuses_another_auth_route(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     code = cli.main(

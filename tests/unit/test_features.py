@@ -5,6 +5,7 @@ import random
 from tests.helpers import TEST_SALT, click, conversion
 from traffic_quality.features import compute, intake
 from traffic_quality.schema import parse_event
+from traffic_quality.score import score_events
 
 
 def feats(raw_events):
@@ -43,10 +44,33 @@ def test_conversion_delay_is_measured_from_the_click_to_its_first_later_conversi
     events = [click(1, 0, cid="ckfast"), conversion(1, 1.5, "ckfast")]
     events += [click(2, 0, cid="ckslow"), conversion(2, 600, "ckslow")]
     events += [click(3, 0, cid="cknone")]
+    events += [click(4, 7, cid="ckzero"), conversion(4, 7, "ckzero")]  # the same instant
     f = feats(events)
     assert f["t0001"].conversion_delay_s == 1.5
     assert f["t0002"].conversion_delay_s == 600
     assert f["t0003"].conversion_delay_s is None
+    assert f["t0004"].conversion_delay_s == 0
+
+
+def test_click_ids_belong_to_their_source():
+    events = [click(1, 0, cid="ckcd", source="S01"), conversion(1, 1, "ckcd", source="S05")]
+    events += [click(2, 5, cid="ckcd", source="S05", ip="192.0.2.70")]
+    f = feats(events)
+    assert f["t0001"].conversion_delay_s is None  # a conversion of S05 is not S01's
+    assert f["t0002"].conversion_delay_s is None  # and it came before the S05 click
+    assert f["t0002"].replayed is False  # the same id on another source is not a replay
+    r = score_events(events, TEST_SALT)
+    assert [c.reasons for c in r.clicks] == [(), ()]
+
+
+def test_the_surge_spread_forgets_the_prefixes_that_left_the_window():
+    many = [click(i, i, ip=f"2001:db8:{0x100 + i:x}::1") for i in range(40)]
+    later = [click(100 + i, 700 + i, ip=f"192.0.2.{1 + i}") for i in range(40)]  # > 600 s later
+    f = feats(many + later)
+    last = f["t0139"]
+    assert last.surge_clicks == 40 and last.surge_spread == 1 / 40
+    r = score_events(many + later, TEST_SALT)
+    assert "SOURCE_SURGE" in r.clicks[-1].reasons
 
 
 def test_a_replay_is_every_later_click_with_the_same_click_id_by_time_not_input_order():

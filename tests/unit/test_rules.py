@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from tests.helpers import TEST_SALT, split_rows
+from tests.helpers import TEST_SALT, click, split_rows
 from traffic_quality import rules
 from traffic_quality.evaluate import split_gold, tune
 from traffic_quality.schema import Device
@@ -28,6 +28,8 @@ def test_the_one_table_of_weights_and_thresholds_is_pinned():
     assert (rules.BURST_WINDOW_S, rules.BURST_MIN) == (60, 6)
     assert (rules.SURGE_WINDOW_S, rules.SURGE_MIN, rules.SURGE_SPREAD) == (600, 40, 0.5)
     assert rules.FAST_CONVERSION_S == 2.0
+    assert (rules.REFERRER_ALWAYS_SHARE, rules.REFERRER_MIN_CLICKS) == (0.9, 50)
+    assert rules.DESKTOP_SCREEN_W == 1280
     assert (rules.PAUSE_CI_LOW, rules.WATCH_CI_HIGH, rules.WATCH_FLAGGED) == (0.15, 0.10, 0.25)
     assert min(rules.WEIGHTS.values()) == rules.SUSPICIOUS_AT
 
@@ -73,6 +75,17 @@ def test_the_score_and_the_label_never_go_down_when_a_reason_is_added(a, extra):
         rank[rules.label_of(rules.score_of(sorted(a)))]
         <= rank[rules.label_of(rules.score_of(sorted(b)))]
     )
+
+
+@pytest.mark.parametrize(
+    ("clicks", "fires"), [(49, False), (50, True)], ids=["below-the-minimum", "at-the-minimum"]
+)
+def test_missing_referrer_needs_the_minimum_number_of_clicks_of_the_source(clicks, fires):
+    events = [click(i, 120 * i, ip=f"2001:db8:{0x200 + i:x}::1") for i in range(clicks - 1)]
+    events.append(click(clicks, 120 * clicks, ip="2001:db8:3ff::1", referrer=None))
+    last = score_events(events, TEST_SALT).clicks[-1]
+    assert last.event_id == f"t{clicks:04d}"
+    assert ("MISSING_REFERRER" in last.reasons) is fires
 
 
 def test_labels_follow_the_thresholds():

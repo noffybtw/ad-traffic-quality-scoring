@@ -1,7 +1,9 @@
 """Intake (masked IP, parsed time) and the features of every click of one batch.
 
 Windows look back only (a click is judged on what came before it and itself). Clicks are taken in
-time order, ties by event id, so the result does not depend on the input order.
+time order, ties by event id, so the result does not depend on the input order. Click ids belong to
+their source: conversions and replays are matched by (source id, click id), so two networks that
+use the same id format never flag each other.
 """
 
 from __future__ import annotations
@@ -44,7 +46,7 @@ class ClickFeatures:
     surge_spread: float  # distinct prefixes / clicks in the surge window
     hosting: bool
     conversion_delay_s: float | None  # first conversion of this click id at or after the click
-    replayed: bool  # this click id was seen on an earlier click
+    replayed: bool  # this click id was seen on an earlier click of this source
     device_conflicts: tuple[str, ...]
     referrer_missing: bool
     source_clicks: int  # clicks of this source in the batch
@@ -79,9 +81,9 @@ def compute(
     clicks: list[ClickRecord], conversions: list[ConversionRecord]
 ) -> list[tuple[ClickRecord, ClickFeatures]]:
     clicks = ordered(clicks)
-    conv_times: dict[str, list[float]] = defaultdict(list)
+    conv_times: dict[tuple[str, str], list[float]] = defaultdict(list)
     for c in conversions:
-        conv_times[c.click_id].append(c.t)
+        conv_times[(c.source_id, c.click_id)].append(c.t)
     for times in conv_times.values():
         times.sort()
 
@@ -91,9 +93,10 @@ def compute(
     burst: dict[tuple[str, str], deque[float]] = defaultdict(deque)
     surge: dict[str, deque[tuple[float, str]]] = defaultdict(deque)
     surge_prefixes: dict[str, Counter] = defaultdict(Counter)
-    seen_ids: set[str] = set()
+    seen_by_source: dict[str, set[str]] = defaultdict(set)
     out = []
     for c in clicks:
+        seen_ids = seen_by_source[c.source_id]
         window = burst[(c.source_id, c.prefix)]
         window.append(c.t)
         while window[0] < c.t - rules.BURST_WINDOW_S:
@@ -108,7 +111,7 @@ def compute(
             if not sp[old]:
                 del sp[old]
 
-        times = conv_times.get(c.click_id, [])
+        times = conv_times.get((c.source_id, c.click_id), [])
         i = bisect.bisect_left(times, c.t)
         delay = times[i] - c.t if i < len(times) else None
 

@@ -33,6 +33,7 @@ SURGE_SPREAD = 0.5  # ... and fewer distinct prefixes per click than this (legit
 FAST_CONVERSION_S = 2.0  # a conversion this soon after its click
 REFERRER_ALWAYS_SHARE = 0.9  # a source whose clicks carry a referrer this often ...
 REFERRER_MIN_CLICKS = 50  # ... over at least this many clicks of the batch
+DESKTOP_SCREEN_W = 1280  # a phone claiming a screen this wide or wider contradicts itself
 
 # click labels by score
 SUSPICIOUS_AT = 20  # the smallest weight: any reason makes a click at least suspicious
@@ -54,7 +55,9 @@ class Contradiction:
 
 DEVICE_CONTRADICTIONS = (
     Contradiction("phone_without_touch", lambda d: d.form == "phone" and not d.touch),
-    Contradiction("phone_with_desktop_screen", lambda d: d.form == "phone" and d.screen_w >= 1280),
+    Contradiction(
+        "phone_with_desktop_screen", lambda d: d.form == "phone" and d.screen_w >= DESKTOP_SCREEN_W
+    ),
     Contradiction(
         "desktop_with_mobile_os", lambda d: d.form == "desktop" and d.os in ("ios", "android")
     ),

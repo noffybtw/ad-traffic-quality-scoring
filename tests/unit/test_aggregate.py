@@ -48,6 +48,13 @@ def test_the_verdict_is_decided_by_code(lo, hi, flagged, verdict):
     assert verdict_of(lo, hi, flagged) == verdict
 
 
+def test_suspicious_clicks_alone_give_watch_through_the_aggregate():
+    rows = _rows("S01", [("suspicious", ["MISSING_REFERRER"])] * 30 + [("valid", [])] * 70)
+    agg = aggregate(rows)[0]
+    assert agg["invalid"] == 0 and agg["ci_high"] < 0.10
+    assert agg["flagged_share"] == 0.3 and agg["verdict"] == "watch"
+
+
 def _rows(source, labels_reasons):
     return [{"source_id": source, "label": lab, "reasons": rs} for lab, rs in labels_reasons]
 

@@ -1,8 +1,9 @@
 """FastAPI service: POST /score (1 to 1000 events), GET /sources (what this process has scored).
 
 Malformed events are rejected one by one with reasons (field and problem, never the value) while
-the rest of the batch is scored. Windows of the rules are per request. Run it on 127.0.0.1 only:
-`python -m traffic_quality serve` (ATQ_SALT must be set).
+the rest of the batch is scored. A body over MAX_BODY_BYTES is refused with 413, by its
+Content-Length and by the bytes actually read. Windows of the rules are per request. Run it on
+127.0.0.1 only: `python -m traffic_quality serve` (ATQ_SALT must be set).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from .privacy import salt_from_env
 from .score import score_events
 
 MAX_EVENTS = 1000
+MAX_BODY_BYTES = 1024 * 1024  # 1 MiB
 
 
 def create_app(salt: bytes | None = None) -> FastAPI:
@@ -29,10 +31,20 @@ def create_app(salt: bytes | None = None) -> FastAPI:
     def fail(status: int, reason: str) -> JSONResponse:
         return JSONResponse({"detail": reason}, status_code=status)
 
+    too_large = f"body too large: at most {MAX_BODY_BYTES} bytes per request"
+
     @app.post("/score")
     async def score(request: Request):
+        declared = request.headers.get("content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > MAX_BODY_BYTES):
+            return fail(413, too_large) if declared.isdigit() else fail(400, "bad Content-Length")
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > MAX_BODY_BYTES:
+                return fail(413, too_large)
         try:
-            body = json.loads(await request.body())
+            body = json.loads(bytes(raw))
         except (ValueError, RecursionError):
             return fail(422, "body is not JSON")
         events = body.get("events") if isinstance(body, dict) else None

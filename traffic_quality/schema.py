@@ -2,7 +2,7 @@
 
 An event is a click or a conversion (JSON object). `parse_event` returns the validated event or a
 list of reasons; a reason names the field and the problem and never repeats the input value (a
-rejected event may still hold an IP address).
+rejected event may still hold an IP address), nor the name of an unknown field (`unknown field`).
 """
 
 from __future__ import annotations
@@ -64,8 +64,11 @@ def parse_ts(value: str) -> dt.datetime:
 
 
 def _reason(err: dict) -> str:
-    loc = ".".join(str(x) for x in err.get("loc", ())) or "event"
-    return f"{loc}: {err.get('msg', 'invalid')}"
+    loc = [str(x) for x in err.get("loc", ())]
+    if err.get("type") == "extra_forbidden":
+        # the name of an unknown field comes from the input (it may be an address): not repeated
+        return f"{'.'.join(loc[:-1]) or 'event'}: unknown field"
+    return f"{'.'.join(loc) or 'event'}: {err.get('msg', 'invalid')}"
 
 
 def parse_event(raw: Any) -> tuple[Event | None, list[str]]:

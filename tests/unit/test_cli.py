@@ -84,22 +84,18 @@ def test_report_refuses_to_overwrite_a_batch_without_resume(tmp_path, salted, ca
     assert "summaries: 10 of 10" in capsys.readouterr().out
 
 
-def test_live_stats_are_computed_from_the_stored_rows(tmp_path, capsys):
+def test_live_stats_are_computed_from_the_stored_rows_and_the_ledger(tmp_path, capsys):
     rows = [
-        {"source_id": "S01", "source": "model", "cost_usd": 0.01, "duration_ms": [1000]},
-        {
-            "source_id": "S02",
-            "source": "model+repair",
-            "cost_usd": 0.03,
-            "duration_ms": [2000, 3000],
-        },
-        {"source_id": "S03", "source": "template", "cost_usd": 0.02, "duration_ms": [2000, 4000]},
+        {"source_id": "S01", "source": "model"},
+        {"source_id": "S02", "source": "model+repair"},
+        {"source_id": "S03", "source": "template"},
     ]
     calls = ["summary", "summary", "repair", "summary", "repair", "retry:repair"]
+    results = [(1, 1000, 0.01), (2, 2000, 0.01), (3, 3000, 0.02), (4, 2000, 0.01), (5, 4000, 0.01)]
     (tmp_path / "summaries.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    (tmp_path / "c.jsonl").write_text(
-        "".join(json.dumps({"n": i, "kind": k}) + "\n" for i, k in enumerate(calls))
-    )
+    ledger = [json.dumps({"n": i + 1, "kind": k}) for i, k in enumerate(calls)]
+    ledger += [json.dumps({"done": n, "duration_ms": d, "cost_usd": c}) for n, d, c in results]
+    (tmp_path / "c.jsonl").write_text("".join(x + "\n" for x in ledger))
     assert (
         cli.main(["live-stats", "--out", str(tmp_path), "--calls", str(tmp_path / "c.jsonl")]) == 0
     )
@@ -108,10 +104,12 @@ def test_live_stats_are_computed_from_the_stored_rows(tmp_path, capsys):
     assert stats["template_fallbacks"] == 1 and stats["counted_calls"] == 6
     assert stats["repair_calls"] == 3 and stats["retries"] == 1
     assert stats["cost_per_summary_usd"] == 0.02 and stats["mean_ms_per_call"] == 2400
+    assert stats["calls_with_duration"] == 5
 
 
 @pytest.mark.skipif(
-    not (RAW / "eval.json").exists(), reason="the raw files come with the results commit"
+    not (RAW / "code-commit.txt").exists(),
+    reason="the raw files of this code come with the results commit (they name its code commit)",
 )
 def test_the_committed_offline_results_are_what_the_commands_give_now(tmp_path, salted):
     assert cli.main(["eval", "--out", str(tmp_path / "eval")]) == 0

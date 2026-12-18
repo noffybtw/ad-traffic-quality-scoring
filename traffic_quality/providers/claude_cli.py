@@ -6,8 +6,10 @@ file. The system text goes in `--system-prompt`, the table on stdin, and every c
 empty temp directory (left in place). Each attempt is counted before the process starts. A timeout
 or an unreadable reply gets one retry (counted too, as `retry:<kind>`); an error envelope, a
 binary that cannot start, or a non-zero exit with nothing on stdout raises ProviderDown without a
-retry. The child environment never holds an API key, another endpoint or a cloud route
-(`dropped_from_child`); the subscription token CLAUDE_CODE_OAUTH_TOKEN is kept.
+retry. Every start that comes back with an envelope (an error envelope too) gets its duration
+and cost written to the calls ledger (`CallBudget.settle`). The child environment never holds
+an API key, another endpoint or a cloud route (`dropped_from_child`); the subscription token
+CLAUDE_CODE_OAUTH_TOKEN is kept.
 """
 
 from __future__ import annotations
@@ -90,8 +92,19 @@ class ClaudeCliProvider:
     def argv(self, system: str) -> list[str]:
         return [self.executable, *BASE_ARGS, "--model", self.model, "--system-prompt", system]
 
+    def _settle(self, n: int, stdout: str) -> None:
+        try:
+            data = json.loads(stdout)
+        except (ValueError, TypeError, RecursionError):
+            return
+        if not isinstance(data, dict) or data.get("type") != "result":
+            return
+        duration = data.get("duration_ms")
+        ok = isinstance(duration, int | float) and not isinstance(duration, bool)
+        self.budget.settle(n, int(duration) if ok else None, total_cost(data))
+
     def _attempt(self, system: str, user: str, kind: str, item: str) -> Completion | None:
-        self.budget.spend(kind, self.model, item)
+        n = self.budget.spend(kind, self.model, item)
         try:
             proc = self.runner(
                 self.argv(system),
@@ -109,6 +122,7 @@ class ClaudeCliProvider:
             raise ProviderDown(f"cannot start {self.executable!r}: {type(exc).__name__}") from None
         if proc.returncode != 0 and not (proc.stdout or "").strip():
             raise ProviderDown(f"the claude CLI exited with code {proc.returncode} and no output")
+        self._settle(n, proc.stdout)
         try:
             env = read_envelope(proc.stdout)
         except (ValueError, TypeError, RecursionError):

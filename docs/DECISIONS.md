@@ -17,7 +17,9 @@ and the counts are a few lines of standard library.
 The rules need to know which clicks come from one network, so they need the prefix (/24 for IPv4, /48 for
 IPv6, the usual size of one customer or one site). A scored row needs an id that ties clicks of one address
 together without being the address, so it gets `sha256(salt | packed address)`; the packed form makes the hash
-independent of how an IPv6 address is written. Nothing needs the raw address after intake, so it is not kept:
+independent of how an IPv6 address is written, an IPv4-mapped IPv6 address (`::ffff:192.0.2.7`, as dual-stack
+servers log IPv4 clients) is taken as the IPv4 address it holds, and an IPv6 zone id (`%eth0`) is dropped, so the
+prefix, the hash and the hosting check do not depend on how the address is written. Nothing needs the raw address after intake, so it is not kept:
 it does not reach a file, a log line or a response, and a hypothesis test over IPv4 and IPv6 documentation
 addresses checks every output file and response body. The salt comes from `ATQ_SALT` in the CLI and the API
 (the commands refuse to run without it, one error line, exit 2); the tests use a fixed test salt, and no real
@@ -34,10 +36,15 @@ verdict next to it.
 ## The numbers checker
 The model gets the table with every number already written the way it must be quoted (counts as integers,
 shares as percent with one decimal). The answer must be one JSON object with exactly `summary` (at most 400
-characters) and `cited` (field and value of each quoted number). Every number token in the summary must equal a
-table value and be cited; a cited value must equal the table's value. Rounded, recomputed, reformatted (`1,234`)
-or invented numbers are rejected. One repair call with the problems listed, then the template (built only from
-table values, so it always passes). Identifiers such as `S03` are not numbers.
+characters) and `cited` (field and value of each quoted number). A token is every digit run together with the
+letters, digits, `.`, `,` and `%` around it (a `.` or `,` that ends a sentence is dropped first), so `.9%`, `,5`,
+`x5000` and `S99` are tokens too. A token must equal a table value and be cited, or be the table's own source id;
+a cited value must equal the table's value; a minus sign right before a number rejects (no table value is
+negative). Rounded, recomputed, reformatted (`1,234`) or invented numbers are rejected. A summary that uses any
+form of another verdict word than the code's (for a `pause` table: keep, kept, watching, ...) is rejected too;
+the prompt names the code's verdict and tells the model not to use the other two. One repair call with the
+problems listed, then the template (built only from table values, so it always passes). The checker verifies
+values, not which field a sentence attaches them to, and does not read numbers written as words.
 
 ## Stop, cap and retries (live path)
 The claude-cli provider follows the n8n-plus-python-agent repo: one counted start per CLI process in a counter

@@ -78,6 +78,19 @@ def test_the_gold_label_never_reaches_the_scorer(tmp_path):
 
 def test_the_network_names_are_all_built_the_invented_way():
     assert sorted(SOURCES) == [f"S{i:02d}" for i in range(1, 11)]
+    # the ten final names (web-checked: no ad network or brand of that name)
+    assert list(SOURCES.values()) == [
+        "Network Alder",
+        "Network Birch",
+        "Network Cedar",
+        "Network Burdock",
+        "Network Tansy",
+        "Network Larch",
+        "Network Rowan",
+        "Network Sorrel",
+        "Network Teasel",
+        "Network Yarrow",
+    ]
     for name in SOURCES.values():
         first, rest = name.split(" ", 1)
         assert first == "Network" and rest.isalpha() and rest.istitle()

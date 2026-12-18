@@ -26,6 +26,7 @@ from .providers import (
     read_rows,
     write_json,
 )
+from .providers.budget import is_start
 from .report import report_markdown, summarize
 from .score import score_events
 
@@ -205,16 +206,20 @@ def cmd_report(args) -> int:
 
 
 def live_stats(rows: list[dict], calls: list[dict]) -> dict:
+    """rows: summaries.jsonl; calls: every line of the calls ledger. Cost and time come from the
+    ledger's result lines, so a call of a source that stopped midway (no row) is counted too."""
     sources = [r["source"] for r in rows]
-    costs = [r["cost_usd"] for r in rows if r.get("cost_usd") is not None]
-    durations = [d for r in rows for d in r.get("duration_ms", [])]
-    kinds = [c.get("kind", "") for c in calls]
+    starts = [c for c in calls if is_start(c)]
+    results = [c for c in calls if not is_start(c)]
+    costs = [c["cost_usd"] for c in results if c.get("cost_usd") is not None]
+    durations = [c["duration_ms"] for c in results if c.get("duration_ms") is not None]
+    kinds = [c.get("kind", "") for c in starts]
     return {
         "summaries": len(rows),
         "first_answer_accepted": sources.count("model"),
         "accepted_after_repair": sources.count("model+repair"),
         "template_fallbacks": sources.count("template"),
-        "counted_calls": len(calls),
+        "counted_calls": len(starts),
         "repair_calls": sum(1 for k in kinds if k in ("repair", "retry:repair")),
         "retries": sum(1 for k in kinds if k.startswith("retry:")),
         "cost_per_summary_usd": round(sum(costs) / len(rows), 6) if rows and costs else None,

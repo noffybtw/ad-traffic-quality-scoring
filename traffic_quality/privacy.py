@@ -47,7 +47,14 @@ def prefix_of(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> str:
 
 
 def mask_ip(text: str, salt: bytes) -> MaskedIp:
-    """ValueError when text is not an IP address."""
+    """ValueError when text is not an IP address.
+
+    An IPv4-mapped IPv6 address (`::ffff:192.0.2.7`, as dual-stack servers log IPv4 clients) is
+    the IPv4 address, and an IPv6 zone id (`fe80::1%eth0`) is dropped, so prefix, hash and the
+    hosting check do not depend on how the address is written.
+    """
     ip = ipaddress.ip_address(text)
+    if ip.version == 6:
+        ip = ip.ipv4_mapped or ipaddress.IPv6Address(ip.packed)
     digest = hashlib.sha256(salt + b"|" + ip.packed).hexdigest()
     return MaskedIp(prefix_of(ip), digest, ip.version, is_hosting(ip))

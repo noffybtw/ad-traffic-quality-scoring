@@ -49,7 +49,8 @@ Longer notes: [docs/DECISIONS.md](docs/DECISIONS.md). Patterns and reason codes:
 - Windows are per batch (per CLI file or per POST): replays and bursts that cross two requests are not linked; GET /sources holds only what one process scored, in memory.
 - The Wilson interval covers sampling error of the share, not classification error; when the scorer is wrong the interval can miss the true share. In the last eval it missed on the clean sources (S01, S04, S10), where the human false positives (VPN users, desktop-site tablets) give a small invalid share and the truth is zero.
 - The LLM summaries were run only against the fake provider and an injected CLI runner in this commit; the claude-cli provider has not been run live. The success envelope fixture is synthetic (key structure of a live capture, invented values); the error envelope is a real capture. The CLI adds its own system prompt, so a call costs more than a bare API call.
-- The network names are invented (the word "Network" and a plant name); they were not checked on the web.
+- The network names are invented (the word "Network" and a plant name); a web search found no ad network or brand with these names, which is not a trademark search.
+- The numbers checker verifies values, not which field a sentence attaches them to: a table count quoted under the wrong name passes. It does not read numbers written as words.
 - Tests ran on Linux with Python 3.12 only.
 
 ## Run it

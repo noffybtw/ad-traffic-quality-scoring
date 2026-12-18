@@ -2,9 +2,12 @@
 
 The model gets one source table (aggregate.source_table) as one JSON object and must answer with
 one JSON object: `summary` (at most 400 characters) and `cited` (field name and value of every
-number it quotes). The checker accepts a number only when it equals a table value written the
-table's way; any other number in the text rejects the answer. One repair call (counted), then the
-template summary with `source: "template"`. The verdict in the report is always the code's.
+number it quotes). The checker takes every digit run together with the letters, digits, `.`, `,`
+and `%` around it as one token and accepts it only when it equals a table value written the
+table's way or the table's own source id; any other token, and a minus sign before a number,
+rejects the answer. A summary that uses a form of another verdict word than the code's (keep /
+watch / pause) is rejected too. One repair call (counted), then the template summary with
+`source: "template"`. The verdict in the report is always the code's.
 
 A stop of the provider (StopRun: CLI down, error envelope, cap reached) is latched: no further
 call is made, the finished rows stay, and the caller exits non-zero.
@@ -49,8 +52,19 @@ REPAIR_SYSTEM = (
     "previous_answer (your answer, which was rejected) and problems (why). Nothing comes before "
     "or after that object. Answer with one corrected object only."
 )
-# a number: digits with inner separators, an optional percent sign; not part of a word (S03)
-NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*%?")
+VERDICT_FORMS = {
+    "keep": ("keep", "keeps", "kept", "keeping"),
+    "watch": ("watch", "watches", "watched", "watching"),
+    "pause": ("pause", "pauses", "paused", "pausing"),
+}
+VERDICT_WORD = re.compile(
+    r"\b(" + "|".join(w for forms in VERDICT_FORMS.values() for w in forms) + r")\b", re.I
+)
+# a token of the summary: a digit run with the word characters, dots, commas and percent signs
+# around it (`29.2%`, `S03`, `x5000`, `.9%`); trailing sentence punctuation is dropped first
+NUMBER = re.compile(r"[\w.,%]*\d[\w.,%]*")
+# how the table writes a number value: digits with inner separators, an optional percent sign
+VALUE = re.compile(r"\d+(?:[.,]\d+)*%?")
 FENCE = re.compile(r"^```(?:json)?\s*\n(.*)\n```$", re.S)
 
 
@@ -74,7 +88,34 @@ def fmt(value) -> str:
 
 def table_numbers(table: dict) -> dict[str, str]:
     """field -> the value as the table writes it, for every field that holds a number."""
-    return {k: fmt(v) for k, v in table.items() if NUMBER.fullmatch(fmt(v))}
+    return {k: fmt(v) for k, v in table.items() if VALUE.fullmatch(fmt(v))}
+
+
+def verdict_line(verdict: str) -> str:
+    others = [v for v in VERDICT_FORMS if v != verdict]
+    return (
+        f'\nThe verdict by code is "{verdict}". Do not use the words "{others[0]}" or '
+        f'"{others[1]}" in any form.'
+    )
+
+
+def system_prompt(table: dict) -> str:
+    return SYSTEM + verdict_line(table["verdict"])
+
+
+def repair_system_prompt(table: dict) -> str:
+    return REPAIR_SYSTEM + verdict_line(table["verdict"])
+
+
+def summary_tokens(answer: SummaryAnswer):
+    """(token, minus) for every token of the summary; minus = a `-` right before its digit."""
+    summary = answer.summary
+    for m in NUMBER.finditer(answer.summary):
+        token = m.group()
+        end = m.end()
+        while token and token[-1] in ".," and (end == len(summary) or summary[end].isspace()):
+            token, end = token[:-1], end - 1
+        yield token, token[:1].isdigit() and m.start() > 0 and summary[m.start() - 1] == "-"
 
 
 def parse_answer(text: str) -> tuple[SummaryAnswer | None, list[str]]:
@@ -105,12 +146,21 @@ def check_answer(answer: SummaryAnswer, table: dict) -> list[str]:
             problems.append(f"cited {c.field} is {c.value!r}, the table has {numbers[c.field]!r}")
         else:
             cited_values.add(c.value)
-    for m in NUMBER.finditer(answer.summary):
-        token = m.group()
-        if token not in set(numbers.values()):
+    for token, minus in summary_tokens(answer):
+        if minus:
+            problems.append(f"number {token!r} in the summary has a minus sign")
+        elif token == table["source_id"]:
+            continue
+        elif token not in set(numbers.values()):
             problems.append(f"number {token!r} in the summary is not a table value")
         elif token not in cited_values:
             problems.append(f"number {token!r} in the summary is not listed in cited")
+    allowed = VERDICT_FORMS.get(table["verdict"], ())
+    for m in VERDICT_WORD.finditer(answer.summary):
+        if m.group().lower() not in allowed:
+            problems.append(
+                f"the summary says {m.group()!r}, but the verdict by code is {table['verdict']!r}"
+            )
     return problems
 
 
@@ -166,7 +216,7 @@ def summarize_one(table: dict, provider: Provider) -> dict:
     problems_repair: list[str] = []
     answer, source = None, "template"
     try:
-        first = provider.complete(SYSTEM, user_text(table), kind="summary", item=sid)
+        first = provider.complete(system_prompt(table), user_text(table), kind="summary", item=sid)
         done.append(first)
         parsed, problems_first = parse_answer(first.text)
         if parsed is not None:
@@ -176,7 +226,7 @@ def summarize_one(table: dict, provider: Provider) -> dict:
         else:
             try:
                 rep = provider.complete(
-                    REPAIR_SYSTEM,
+                    repair_system_prompt(table),
                     repair_text(table, first.text, problems_first),
                     kind="repair",
                     item=sid,

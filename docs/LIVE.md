@@ -34,7 +34,9 @@ CLAUDE_CODE_USE_BEDROCK or CLAUDE_CODE_USE_VERTEX is set.
 What the model gets: the table of one source (source id, invented network name, counts, shares as percent
 strings, the interval, the top reason codes and their counts, the code's verdict). No event row, no prefix, no
 hash, no click id. The system text says what the object is, that nothing comes before or after it, and that the
-answer is one object with exactly two keys written once with nothing before or after it. Parsing is strict.
+answer is one object with exactly two keys written once with nothing before or after it, names the code's
+verdict and says not to use the other two verdict words. Parsing is strict; a summary that uses another verdict
+word than the code's is rejected like an off-table number.
 
 When the run must stop: an error envelope (for example an expired login), a CLI that cannot start, a non-zero exit
 with nothing on stdout, or the cap. The stop is latched: no further call, `$R/report/stopped.json` names the
@@ -43,8 +45,11 @@ RESUME. A timeout (120 s per start) or unreadable output gets one counted retry 
 `retry:repair`); a source that still has no valid answer gets the template and the batch goes on.
 
 ## What is stored (in `$R`, scrubbed at write time)
-- `calls.jsonl`: one line per counted CLI start (`n`, `kind` summary / repair / retry:summary / retry:repair,
-  `model`, `item` = source id, `ts`).
+- `calls.jsonl` (the calls ledger): one start line per counted CLI start, written before the process starts
+  (`n`, `kind` summary / repair / retry:summary / retry:repair, `model`, `item` = source id, `ts`), and one result
+  line per start that came back with a CLI envelope, error envelopes included (`done` = that start's `n`,
+  `duration_ms`, `cost_usd` rounded to six decimals, `ts`). Only start lines count against the cap; a start that
+  timed out or gave no envelope has no result line.
 - `report/summaries.jsonl`: one row per source: the code's verdict, `source` (model / model+repair / template),
   the summary and its cited numbers, the checker's problems with the first and the repair answer, the number of
   calls, the summed `cost_usd`, `duration_ms` of each call, the requested and the reported model and every CLI
@@ -59,10 +64,12 @@ RESUME. A timeout (120 s per start) or unreadable output gets one counted retry 
 - summaries accepted on the first answer, of ten: rows with `source` = `model`.
 - summaries accepted after the repair: rows with `source` = `model+repair`.
 - template fallbacks: rows with `source` = `template`.
-- counted calls and repair calls: lines of `calls.jsonl`, and its `repair` plus `retry:repair` lines.
-- cost per summary: the summed `cost_usd` of all rows / rows. This is the API-equivalent figure the CLI reports
-  (`total_cost_usd`), not money paid; the CLI adds its own system prompt, so a bare API call would cost less.
-- mean time per call: the mean of every `duration_ms` the CLI reported, over the calls that reported one.
+- counted calls and repair calls: start lines of `calls.jsonl`, and its `repair` plus `retry:repair` lines.
+- cost per summary: the summed `cost_usd` of the result lines of `calls.jsonl` / rows. This is the API-equivalent
+  figure the CLI reports (`total_cost_usd`), not money paid; the CLI adds its own system prompt, so a bare API
+  call would cost less. Taken from the ledger, not from the rows, so a call of a source that stopped midway (its
+  first answer came back, its repair hit a stop, it has no row yet and RESUME calls it again) is counted.
+- mean time per call: the mean `duration_ms` of the result lines of `calls.jsonl` (`calls_with_duration` of them).
 
 ## Status
 Live numbers: part two, not run yet. Nothing in docs/RESULTS.md comes from a live call.

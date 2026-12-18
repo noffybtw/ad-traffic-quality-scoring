@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from tests.helpers import ROOT, TEST_SALT, click, client_for, conversion
 from traffic_quality import cli
-from traffic_quality.app import MAX_EVENTS, create_app
+from traffic_quality.app import MAX_BODY_BYTES, MAX_EVENTS, create_app
 
 
 @pytest.fixture
@@ -36,6 +38,39 @@ def test_score_answers_one_scored_row_per_click_without_the_raw_ip(client):
 def test_more_than_the_limit_is_refused_with_413_and_a_reason(client):
     r = client.post("/score", json={"events": [click(1, 0)] * (MAX_EVENTS + 1)})
     assert r.status_code == 413 and "at most 1000" in r.json()["detail"]
+
+
+def test_the_body_limit_is_one_mib():
+    assert MAX_BODY_BYTES == 1024 * 1024
+
+
+def test_a_body_over_the_limit_is_refused_with_413_by_its_content_length(client):
+    big = click(1, 0)
+    big["referrer"] = "r" * 5_000_000
+    r = client.post("/score", json={"events": [big, click(2, 1)]})
+    assert r.status_code == 413 and "body too large" in r.json()["detail"]
+
+
+def test_a_body_over_the_limit_is_refused_by_the_bytes_read_without_a_content_length(client):
+    chunk = b" " * 65536
+
+    def body():
+        yield b'{"events": ['
+        for _ in range(MAX_BODY_BYTES // len(chunk) + 1):
+            yield chunk
+        yield json.dumps(click(1, 0)).encode() + b"]}"
+
+    r = client.post("/score", content=body(), headers={"content-type": "application/json"})
+    assert "content-length" not in {k.lower() for k in r.request.headers}
+    assert r.status_code == 413 and "body too large" in r.json()["detail"]
+
+
+def test_a_body_just_under_the_limit_is_read(client):
+    head, tail = b'{"events": [', json.dumps(click(1, 0)).encode() + b"]}"
+    body = head + b" " * (MAX_BODY_BYTES - len(head) - len(tail)) + tail
+    assert len(body) == MAX_BODY_BYTES
+    r = client.post("/score", content=body, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["scored_clicks"] == 1
 
 
 def test_exactly_the_limit_is_scored(client):
