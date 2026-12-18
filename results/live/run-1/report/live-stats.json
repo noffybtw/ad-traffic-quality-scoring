@@ -1,0 +1,12 @@
+{
+  "accepted_after_repair": 3,
+  "calls_with_duration": 13,
+  "cost_per_summary_usd": 0.010464,
+  "counted_calls": 13,
+  "first_answer_accepted": 0,
+  "mean_ms_per_call": 3198,
+  "repair_calls": 3,
+  "retries": 0,
+  "summaries": 10,
+  "template_fallbacks": 7
+}

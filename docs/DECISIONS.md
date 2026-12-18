@@ -51,6 +51,18 @@ before. One repair call with the problems listed, then the template (built only 
 passes). The checker verifies values, not which field a sentence attaches them to, and does not read numbers
 written as words.
 
+## Why the prompt changed between the two live runs and the checker did not
+In the first live run none of the ten first answers kept the citation contract. Every problem was a text field written into
+`cited` (the source id, the network, the verdict, a reason name) or the confidence level written in the summary and not cited;
+none was a wrong number, a verdict contradiction or a format error. There were two ways to answer that: loosen the checker or
+tell the model what counts. The checker stayed strict: its job is to guarantee that every number in a summary is in the table
+and cited under the field that holds it, and accepting text fields in `cited` or numbers that are not cited would have made the
+run look better by weakening that guarantee, and the bad-sample tests would no longer describe what the checker does. The prompt
+had never said which fields are numbers, so it was changed (it names the number fields of the table it comes with and says that
+text is never cited), and the second run is a new run with its own counter on the changed prompt. Trade-off: one run per prompt
+version, one model and no repeat, so the second run shows what happened after the change and does not separate the change from
+the model's own variation.
+
 ## Stop, cap and retries (live path)
 The claude-cli provider follows the n8n-plus-python-agent repo: one counted start per CLI process in a counter
 file under `flock`, a hard cap of fifteen, at most three repair starts (a repair's retry counts as a repair). A

@@ -1,0 +1,69 @@
+Live runs of docs/LIVE.md on 2026-12-18: the command output of the two runs of run_live.sh, each from its own --no-local clone, each with its
+own counter (cap 15 = 10 summary starts + up to 3 repairs + retries). Run 1 is in results/live/run-1/, run 2 in results/live/run-2/.
+All times (the `=== HH:MM:SS` stamp) are UTC; the host clock was one hour ahead. The counted calls are stamped in calls.jsonl (UTC too).
+Run 1: 11:16:40 to 11:18:01 UTC, prompt v1, from a clone of ae3b97e. 0 of the 10 first answers were accepted. Every problem the checker named
+  (report/summaries.jsonl, `problems_first`) was the citation contract: a text field (source_id, network, verdict, top_reason_N) put into
+  `cited`, or the confidence level 95% written in the summary but not cited. None was a wrong number, a verdict contradiction or a format error.
+  The three repairs (S01 to S03) were all accepted; then the repair limit of three was reached and S04 to S10 got the template.
+Run 2: 11:34:46 to 11:35:46 UTC, prompt v2, from a clone of 4c24808. Why it exists: the checker stayed as it was (strict); the prompt changed
+  (c547f92: it names the citable number fields of each table and says that text fields are never cited, the confidence level too if written).
+  Run 2 is a second run with the changed prompt, with its own counter; it does not continue run 1.
+Line cut: run_live.sh prints each `===` command line through `cut -c1-200`: the two `report` command lines end at `--provider claude-c`
+  (the rest, `li --calls ... --cap 15 --max-repairs 3`, is shown in docs/LIVE.md).
+Paths: the command lines, the output lines and the grep lines held host paths. The results directory of run N is written as
+  `results/live/run-N` (where the committed files are). Nothing else in the kept lines was changed.
+Left out (not copied anywhere): the line naming the login used (it holds no secret), the work / results line (host paths), the git line
+  (it printed the commit title), the pip line, and the final DONE line of each run (host paths).
+Left out of the files and why: scored/scored.jsonl (5459 per-click rows, 1.4 MB; reproducible from data/test.jsonl, but its ip hashes
+  carry a run-time salt that is not kept and hold long digit runs), scored/rejected.jsonl (empty), run.lock (the file lock), and the two work
+  clones (a venv, a checkout, host paths). Only the per-source tables the model got (scored/sources.json) are kept.
+Code that ran: ae3b97e (run 1) and 4c24808 (run 2), Claude Code CLI 2.1.318, model claude-sonnet-5-5, subscription login (not the paid API).
+Nothing in the imported files was changed: each was copied with cp -a and compared with cmp.
+------------------------------------------------------------------------
+=== 11:16:40 python -m traffic_quality score data/test.jsonl --out results/live/run-1/scored
+scored 5459 clicks (466 conversions, 0 rejected) -> results/live/run-1/scored
+=== rc=0 calls=
+=== 11:16:42 python -m traffic_quality report --scored results/live/run-1/scored --out results/live/run-1/report --provider claude-c
+summaries: 10 of 10 sources (model 0, model+repair 3, template 7) -> results/live/run-1/report
+=== rc=0 calls=13
+=== 11:18:01 python -m traffic_quality live-stats --out results/live/run-1/report --calls results/live/run-1/calls.jsonl
+{
+  "accepted_after_repair": 3,
+  "calls_with_duration": 13,
+  "cost_per_summary_usd": 0.010464,
+  "counted_calls": 13,
+  "first_answer_accepted": 0,
+  "mean_ms_per_call": 3198,
+  "repair_calls": 3,
+  "retries": 0,
+  "summaries": 10,
+  "template_fallbacks": 7
+}
+=== rc=0 calls=13
+=== raw session_id / uuid values left in results/live/run-1/report (expect none):
+=== digit runs of ten or more in results/live/run-1/report (expect none): 0
+=== IP addresses in results/live/run-1/report (expect none): 0
+
+=== 11:34:46 python -m traffic_quality score data/test.jsonl --out results/live/run-2/scored
+scored 5459 clicks (466 conversions, 0 rejected) -> results/live/run-2/scored
+=== rc=0 calls=
+=== 11:34:47 python -m traffic_quality report --scored results/live/run-2/scored --out results/live/run-2/report --provider claude-c
+summaries: 10 of 10 sources (model 10, model+repair 0, template 0) -> results/live/run-2/report
+=== rc=0 calls=10
+=== 11:35:46 python -m traffic_quality live-stats --out results/live/run-2/report --calls results/live/run-2/calls.jsonl
+{
+  "accepted_after_repair": 0,
+  "calls_with_duration": 10,
+  "cost_per_summary_usd": 0.007877,
+  "counted_calls": 10,
+  "first_answer_accepted": 10,
+  "mean_ms_per_call": 3171,
+  "repair_calls": 0,
+  "retries": 0,
+  "summaries": 10,
+  "template_fallbacks": 0
+}
+=== rc=0 calls=10
+=== raw session_id / uuid values left in results/live/run-2/report (expect none):
+=== digit runs of ten or more in results/live/run-2/report (expect none): 0
+=== IP addresses in results/live/run-2/report (expect none): 0

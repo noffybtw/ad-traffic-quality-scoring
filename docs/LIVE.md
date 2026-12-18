@@ -1,6 +1,6 @@
-# Live source summaries (part two, not run yet)
+# Live source summaries (run on 2026-12-18)
 
-What it will measure: the ten per-source tables of the test split through the claude-cli provider
+What it measures: the ten per-source tables of the test split through the claude-cli provider
 (`claude-sonnet-5-5` through the Claude Code CLI under a subscription). One summary call per source; an answer
 that the numbers checker rejects gets one repair call while repairs are left (at most three repair starts in the
 run, counted from the `repair` and `retry:repair` lines of the counter file; the counter refuses a fourth one under
@@ -71,5 +71,49 @@ RESUME. A timeout (120 s per start) or unreadable output gets one counted retry 
   first answer came back, its repair hit a stop, it has no row yet and RESUME calls it again) is counted.
 - mean time per call: the mean `duration_ms` of the result lines of `calls.jsonl` (`calls_with_duration` of them).
 
+## What happened
+Two runs on 2026-12-18, each from its own `--no-local` clone with its own counter file and the cap of 15, `claude-sonnet-5-5`
+through Claude Code CLI 2.1.318 on a subscription (not the paid API), on the ten per-source tables of `data/test.jsonl`
+(synthetic data written for this repo). Run 1 used prompt v1 on head ae3b97e; run 2 used prompt v2 on head 4c24808
+(c547f92: the prompt names the citable number fields of each table and says that text fields are never cited; the checker
+is the one of run 1). Run 2 is a second run with its own counter, not a continuation. Files: `results/live/run-1/` and
+`results/live/run-2/` (calls.jsonl, sha, report/, scored/sources.json), the command output in `results/live/run-log.txt`, the
+rows R18 to R35 in docs/RESULTS.md. The scored per-click rows are not kept (they hold salted hashes under a salt that is not
+stored), so the committed files do not re-score the clicks; the tables the model got are in scored/sources.json. Neither run
+stopped (no stopped.json), and no call timed out.
+
+| Metric | Run 1 (prompt v1) | Run 2 (prompt v2) |
+|---|---|---|
+| summaries accepted on the first answer, of ten | 0/10 (row R19) | 10/10 (row R28) |
+| accepted after one repair | 3 (row R20) | 0 (row R29) |
+| replaced by the template | 7 (row R21) | 0 (row R30) |
+| repair calls, of three allowed | 3/3 (row R22) | 0/3 (row R31) |
+| retries | 0 (row R23) | 0 (row R32) |
+| counted calls, of the cap of fifteen | 13/15 (row R24) | 10/15 (row R33) |
+| cost per summary, USD (API-equivalent figure reported by the CLI; not money paid) | 0.010464 (row R25) | 0.007877 (row R34) |
+| mean time per call, ms | 3198 (row R26) | 3171 (row R35) |
+
+Run 1. 0 of ten first answers kept the citation contract. The checker named 24 problems in the first
+answers and every one is of two kinds: a text field written into `cited` (the source id, the network, the verdict or a reason
+name; 19 problems in 7 first answers), or the confidence level written in the summary but not listed in `cited`
+(5 problems in 5 first answers; two answers had both). None was a wrong number, a verdict contradiction or a format error. The first three
+sources (S01 to S03) were repaired and every repair was accepted; then the repair limit of three was reached, so S04 to S10
+got no repair and their reports carry the template (the summary built from the table, which always passes). The reports were
+still all checked: each summary in report.md is either a model summary that passed the checker or the template, and the verdict
+in each row is the code's (a test recomputes it).
+
+Run 2. All ten first answers were accepted; none needed a repair or a retry, so the ten counted calls were the ten first calls. No problem was named
+in any first answer. The cost per summary fell from 0.010464 to 0.007877 USD, mostly because run 1 paid for three repair calls: the ten first calls alone
+cost 0.00765 USD per call in run 1 and 0.007877 USD in run 2 (a little more in run 2). The mean time per call was 3198 ms in run 1 and 3171 ms in run 2; one run each does not show a
+difference.
+
+Reading. The tables are ten per-source tables of synthetic data written for this repo. It is one run per prompt version, one
+model, no repeat, no spread, so one run each cannot separate the effect of the prompt change from the model's own run-to-run variation;
+run 2 does not prove that the change caused the result, and ten accepted answers of ten are not a rate. What the two runs do
+show: with the first prompt the strict checker plus one repair plus the template kept every report free of an unchecked
+number even when no first answer kept the citation contract, and with the second prompt, which says which fields count, the
+ten first answers were accepted. Whether the model keeps this on other tables or on another day is not known. The runs measure
+acceptance by the checker, cost and time; they do not rate how good the prose is.
+
 ## Status
-Live numbers: part two, not run yet. Nothing in docs/RESULTS.md comes from a live call.
+Run on 2026-12-18; the numbers are the rows R18 to R35 of docs/RESULTS.md.

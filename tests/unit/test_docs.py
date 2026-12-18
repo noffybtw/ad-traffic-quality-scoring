@@ -12,7 +12,12 @@ README = (ROOT / "README.md").read_text()
 def test_the_readme_has_the_diagram_the_scope_line_and_the_live_status():
     assert "```mermaid" in README and "numbers checker" in README
     assert "Defensive scope:" in README
-    assert "live numbers: part two, not run yet" in README
+    assert "Cost and latency, live" in README and "results/live/" in README
+    assert "Reading of the two live runs" in README
+    for name in ("README.md", "docs/LIVE.md", "docs/RESULTS.md"):
+        text = (ROOT / name).read_text()
+        assert "not run yet" not in text, name
+        assert "has not been run live" not in text, name
 
 
 def test_patterns_doc_names_every_reason_code_and_every_pattern():
