@@ -238,8 +238,17 @@ def test_every_live_number_in_results_readme_and_live_md_equals_the_committed_fi
                 near = rf"{re.escape(want[n][key])}\b[^()\n]{{0,40}}\(row {rid}\)"
                 assert re.search(near, live), (rid, "LIVE.md")
     # every live marker of the README is one of the rows checked above
-    assert {f"R{m}" for m in re.findall(r"\[R(\d+)\]", readme) if int(m) >= 18} == quoted_in_readme
-    assert set(rows) >= {f"R{i}" for i in range(1, 36)}
+    markers = {int(m) for m in re.findall(r"\[R(\d+)\]", readme)}
+    assert {f"R{m}" for m in markers if 18 <= m <= 35} == quoted_in_readme
+    assert set(rows) >= {f"R{i}" for i in range(1, 37)}
+    count = rows["R36"]  # the test count of the import commit, from its raw pytest output
+    raw_count = (ROOT / count[8]).read_text(encoding="utf-8")
+    passed = re.search(r"(\d+) passed", raw_count)
+    assert passed and count[2] == passed.group(1) and "skipped" not in raw_count
+    assert (count[6], count[7]) == ("E1", "3c90109")
+    assert count[8].startswith("results/20261218-live-tests/")
+    assert f"{count[2]} [R36] on a fresh clone of the commit that imported the live runs" in readme
+    assert "183 [R1] tests passed on a fresh clone of the code commit" in readme
     assert "E2: the two live runs (R18 to R35)" in results
     assert "Claude Code CLI 2.1.318" in results and "(not the paid API)" in results
     budget = results.split("## Live-call budget", 1)[1]
